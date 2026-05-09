@@ -2,7 +2,9 @@
   "name": "drug-discovery-sandbox",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "scripts": {
+    "build": "node scripts/build.js",
     "dev": "node server.js",
     "start": "node server.js"
   }

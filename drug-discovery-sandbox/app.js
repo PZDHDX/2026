@@ -193,9 +193,25 @@ const aliases = {
 };
 
 const caseStudies = [
-  ['罗格列酮', '失败', '心脏风险 8.0/10', '心脏专家提示心力衰竭风险增加 30%,疗效专家提示 HbA1c 降低 1.2%,最终风险 > 收益。'],
-  ['万络', '失败', '预估 42 个月', '关节炎样本报告显示心脏风险 8.2/10,疗效 7.1/10,三期试验模拟终止。'],
-  ['可瑞达', '通过', '置信度 92%', '免疫疗法模拟样本展示疗效收益明显高于器官风险,适合演示高通过置信度。'],
+  { id: 'rosiglitazone', title: '罗格列酮', verdict: '失败', metricText: '心脏风险 8.0/10', detail: '心脏专家提示心力衰竭风险增加 30%,疗效专家提示 HbA1c 降低 1.2%,最终风险 > 收益。' },
+  { id: 'vioxx', title: '万络', verdict: '失败', metricText: '预估 42 个月', detail: '关节炎样本报告显示心脏风险 8.2/10,疗效 7.1/10,三期试验模拟终止。' },
+  { id: 'keytruda', title: '可瑞达', verdict: '通过', metricText: '置信度 92%', detail: '免疫疗法模拟样本展示疗效收益明显高于器官风险,适合演示高通过置信度。' },
+];
+
+const moleculeCaseStudies = [
+  {
+    id: 'egfr-lung',
+    title: 'EGFR 耐药肺癌',
+    metricText: '候选分子生成 + ADMET 预测',
+    targetDesign: {
+      disease: '非小细胞肺癌',
+      symptoms: 'EGFR 耐药突变、肿瘤增殖、炎症因子升高',
+      bodyPart: '肺部',
+      downstreamTarget: 'EGFR / KRAS',
+      metabolites: '乳酸、谷氨酰胺、前列腺素',
+      desiredEffect: '抑制肿瘤增殖并降低炎症信号',
+    },
+  },
 ];
 
 const state = {
@@ -208,7 +224,7 @@ const state = {
     target: '',
     endpointUrl: DEFAULT_MODEL_URL,
     modelType: 'GPT',
-    apiKey: 'demo-key-not-saved',
+    apiKey: '',
   },
   result: null,
   message: null,
@@ -267,7 +283,7 @@ function sleep(ms) {
 }
 
 function orderedAgents() {
-  return state.agentOrder.map((id) => agents.find((agent) => agent.id === id));
+  return state.agentOrder.map((id) => agents.find((agent) => agent.id === id)).filter((agent) => agent && state.enabledAgents.has(agent.id));
 }
 
 function render() {
@@ -328,17 +344,16 @@ function predictWorkspace() {
     <div class="predict-grid">
       <aside class="stack">
         ${presetPanel()}
+        ${caseStudyPanel()}
+      </aside>
+      <section class="stack">
         ${formPanel()}
         ${modelPanel()}
         <button class="primary full" data-action="run" ${state.isRunning ? 'disabled' : ''}>${state.isRunning ? 'AI 预测中' : '开始 AI 预测'}</button>
-      </aside>
-      <section class="stack">
         ${agentVisualizer()}
-        ${caseStudyPanel()}
       </section>
       <aside class="stack">
         ${state.result ? resultPanel(state.result) : emptyResult()}
-        ${advancedAgentSettingsPanel()}
       </aside>
     </div>
   `;
@@ -421,10 +436,17 @@ function field(label, control) {
   return `<label class="field"><span class="label">${label}</span>${control}</label>`;
 }
 
+function allOrderedAgents() {
+  return state.agentOrder.map((id) => agents.find((agent) => agent.id === id)).filter(Boolean);
+}
+
 function agentVisualizer(options = {}) {
-  const list = orderedAgents();
+  const runList = orderedAgents();
+  const list = allOrderedAgents();
   const isRunning = options.isRunning ?? state.isRunning;
   const activeAgentIndex = options.activeAgentIndex ?? state.activeAgentIndex;
+  const activeAgent = runList[activeAgentIndex];
+  const completedAgentIds = new Set(runList.slice(0, Math.max(activeAgentIndex, 0)).map((agent) => agent.id));
   const runLog = options.runLog ?? state.runLog;
   return panel(
     '智能体分析',
@@ -435,11 +457,19 @@ function agentVisualizer(options = {}) {
           ${list
             .map((agent, index) => {
               const enabled = state.enabledAgents.has(agent.id);
-              const active = isRunning && activeAgentIndex === index;
-              const complete = activeAgentIndex > index;
+              const active = isRunning && activeAgent?.id === agent.id;
+              const complete = completedAgentIds.has(agent.id);
               return `
                 <div class="agent-node ${active ? 'active' : ''} ${enabled ? '' : 'disabled'}" style="--agent:${agent.color}; --agent-soft:${softColor(agent.color)}; border-color:${active || complete ? agent.color : '#cbd5e1'}">
-                  <span class="agent-dot"></span>
+                  <div class="agent-node-head">
+                    <span class="agent-dot-wrap">
+                      <span class="agent-dot"></span>
+                      ${active ? '<span class="agent-orbit"></span>' : ''}
+                    </span>
+                    <button class="agent-switch ${enabled ? 'on' : ''}" data-toggle-agent="${agent.id}" aria-label="切换${agent.name}">
+                      <i></i>
+                    </button>
+                  </div>
                   <strong>${agent.name}</strong>
                   <small>${agent.specialty}</small>
                 </div>`;
@@ -468,17 +498,21 @@ function softColor(hex) {
 }
 
 function emptyResult() {
+  const liveLines = state.isRunning
+    ? `<div class="live-result-log">${state.runLog.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}</div>`
+    : '';
   return panel(
     '结果展示',
     `<div class="empty-result">
       <div class="empty-icon ${state.isRunning ? 'float' : ''}"></div>
       <h3>${state.isRunning ? '正在生成模拟报告' : '等待预测结果'}</h3>
       <p>结果会包含判定、置信度、预测分数、器官风险、疗效、副作用热力图、模拟证据与导出按钮。</p>
+      ${liveLines}
     </div>`,
   );
 }
 
-function resultPanel(item) {
+function resultPanel(item, options = {}) {
   const pass = item.verdict === 'pass';
   return panel(
     '结果展示',
@@ -519,10 +553,14 @@ function resultPanel(item) {
         <h3>模拟证据系统</h3>
         ${item.evidence.map((evidence) => `<p class="evidence"><b>${evidence.id}</b> · ${escapeHtml(evidence.agent)} · ${escapeHtml(evidence.note)}</p>`).join('')}
       </section>
-      <div class="export-row">
-        <button class="secondary" data-action="export-pdf">导出 PDF</button>
-        <button class="secondary" data-action="export-csv">导出 CSV</button>
-      </div>
+      ${
+        options.hideExportRow
+          ? ''
+          : `<div class="export-row">
+              <button class="secondary" data-action="export-pdf">导出 PDF</button>
+              <button class="secondary" data-action="export-csv">导出 CSV</button>
+            </div>`
+      }
       <p class="hint">仅供研究使用 - 非医疗建议</p>
     `,
   );
@@ -577,12 +615,30 @@ function caseStudyPanel() {
     `<div class="case-grid">
       ${caseStudies
         .map(
-          ([title, verdict, metricText, detail]) => `
-        <article class="case-card">
-          <div><h3>${title}</h3><span class="${verdict === '通过' ? 'pass-pill' : 'fail-pill'}">${verdict}</span></div>
-          <p>${detail}</p>
-          <b>${metricText}</b>
-        </article>`,
+          (study) => `
+        <button class="case-card" data-case-id="${study.id}">
+          <div><h3>${study.title}</h3><span class="${study.verdict === '通过' ? 'pass-pill' : 'fail-pill'}">${study.verdict}</span></div>
+          <p>${study.detail}</p>
+          <b>${study.metricText}</b>
+        </button>`,
+        )
+        .join('')}
+    </div>`,
+  );
+}
+
+function moleculeCasePanel() {
+  return panel(
+    '案例展示',
+    `<div class="case-grid molecule-case-grid">
+      ${moleculeCaseStudies
+        .map(
+          (study) => `
+        <button class="case-card molecule-case-card" data-molecule-case="${study.id}">
+          <div><h3>${study.title}</h3><span class="pass-pill">设计案例</span></div>
+          <p>${study.targetDesign.symptoms}</p>
+          <b>${study.metricText}</b>
+        </button>`,
         )
         .join('')}
     </div>`,
@@ -592,7 +648,7 @@ function caseStudyPanel() {
 function advancedAgentSettingsPanel() {
   const disabled = orderedAgents().filter((agent) => !state.enabledAgents.has(agent.id));
   return panel(
-    '高级智能体设置',
+    '智能体分析',
     `
       <div class="agent-control-list compact">
         ${orderedAgents()
@@ -623,6 +679,7 @@ function moleculeWorkspace() {
     <div class="molecule-grid">
       <aside class="stack">
         ${moleculeModePanel()}
+        ${moleculeCasePanel()}
         ${state.moleculeMode === 'target' ? targetDesignPanel() : moleculeCreatorPanel()}
         ${modelPanel()}
       </aside>
@@ -635,8 +692,9 @@ function moleculeWorkspace() {
           runLog: state.moleculeRunLog,
         })}
       </section>
-      <aside class="stack">
-        ${state.moleculeResult ? resultPanel(state.moleculeResult) : emptyMoleculeResult()}
+      <aside class="stack molecule-result-stack">
+        ${state.moleculeResult ? resultPanel(state.moleculeResult, { hideExportRow: true }) : emptyMoleculeResult()}
+        ${moleculeDownloadPanel()}
       </aside>
     </div>
   `;
@@ -768,46 +826,40 @@ function moleculePreviewPanel() {
           </dl>
         </div>
       </div>
-      ${moleculeEffectSummary()}
     `,
   );
 }
 
-function moleculeEffectSummary() {
-  const molecule = state.molecule;
-  const payload = {
-    task: 'molecule_effect_prediction',
-    modelType: state.form.modelType,
-    molecule: {
-      name: molecule.name,
-      smiles: molecule.smiles,
-      molecularWeight: molecule.molecularWeight,
-      bioavailability: molecule.bioavailability,
-      targetOrgans: molecule.targetOrgans,
-      target: molecule.target,
-      disease: molecule.disease,
-      predictionType: molecule.predictionType,
-    },
-    outputSchema: 'PredictionResult',
-  };
-  return `
-    <section class="subpanel">
-      <h3>REST JSON 请求预览</h3>
-      <pre class="payload-preview">${escapeHtml(JSON.stringify(payload, null, 2))}</pre>
-      <p class="small">API Key 只保存在当前页面内存中,不会写入本地文件或浏览器存储。</p>
-    </section>
-  `;
-}
-
 function emptyMoleculeResult() {
+  const liveLines = state.isMoleculeRunning
+    ? `<div class="live-result-log">${state.moleculeRunLog.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}</div>`
+    : '';
   return panel(
     '新分子作用预测',
     `<div class="empty-result">
       <div class="empty-icon ${state.isMoleculeRunning ? 'float' : ''}"></div>
       <h3>${state.isMoleculeRunning ? '正在请求模型预测' : '等待新分子预测'}</h3>
       <p>创建分子后点击“调用模型预测作用”,这里会展示潜在作用、ADMET、器官风险、疗效、副作用和导出按钮。</p>
+      ${liveLines}
     </div>`,
   );
+}
+
+function moleculeDownloadPanel() {
+  return `
+    <section class="panel molecule-download-panel">
+      <div class="panel-title"><span class="panel-icon"></span>下载中心</div>
+      <div class="download-actions">
+        <button class="secondary full" data-action="download-molecule-csv" ${hasMoleculeDraft() ? '' : 'disabled'}>下载分子 CSV</button>
+        <button class="primary full" data-action="download-molecule-report" ${state.moleculeResult ? '' : 'disabled'}>下载报告 PDF</button>
+      </div>
+      <p class="hint">分子 CSV 导出当前结构信息；报告 PDF 需要先完成模型预测。</p>
+    </section>
+  `;
+}
+
+function hasMoleculeDraft() {
+  return Boolean(state.molecule.name.trim() || state.molecule.smiles.trim());
 }
 
 function footer() {
@@ -889,6 +941,18 @@ function bindEvents() {
     button.addEventListener('click', () => {
       loadCandidate(Number(button.dataset.candidate));
       predictMolecule();
+    });
+  });
+
+  document.querySelectorAll('[data-case-id]').forEach((button) => {
+    button.addEventListener('click', () => {
+      loadPredictionCase(button.dataset.caseId);
+    });
+  });
+
+  document.querySelectorAll('[data-molecule-case]').forEach((button) => {
+    button.addEventListener('click', () => {
+      loadMoleculeDesignCase(button.dataset.moleculeCase);
     });
   });
 
@@ -981,6 +1045,8 @@ function handleAction(action) {
   if (action === 'test-connection') testConnection();
   if (action === 'export-csv' && currentExportResult()) exportCsv(currentExportResult());
   if (action === 'export-pdf' && currentExportResult()) exportPdf(currentExportResult());
+  if (action === 'download-molecule-csv') exportMoleculeCsv();
+  if (action === 'download-molecule-report' && state.moleculeResult) exportPdf(state.moleculeResult);
   if (action === 'guide') {
     state.guideOpen = true;
     render();
@@ -991,8 +1057,80 @@ function handleAction(action) {
   }
 }
 
+function loadPredictionCase(id) {
+  const preset = presets.find((item) => item.id === id);
+  if (!preset) return;
+  state.form = {
+    ...state.form,
+    drugName: preset.drugName,
+    smiles: preset.smiles,
+    disease: preset.disease,
+    predictionType: preset.predictionType,
+    target: preset.target,
+  };
+  runPrediction();
+}
+
+function loadMoleculeDesignCase(id) {
+  const study = moleculeCaseStudies.find((item) => item.id === id);
+  if (!study) return;
+  state.activeTab = 'molecule';
+  state.moleculeMode = 'target';
+  state.targetDesign = { ...study.targetDesign };
+  state.candidateMolecules = [];
+  state.moleculeResult = null;
+  state.selectedHeatmap = null;
+  generateCandidates();
+  loadCandidate(0);
+  predictMolecule();
+}
+
 function currentExportResult() {
   return state.activeTab === 'molecule' ? state.moleculeResult : state.result;
+}
+
+function exportMoleculeCsv() {
+  if (!hasMoleculeDraft()) {
+    state.message = { type: 'error', text: '请先填写或载入新分子后再下载 CSV' };
+    render();
+    return;
+  }
+
+  const molecule = state.molecule;
+  const rows = [
+    ['字段', '值'],
+    ['分子名称', molecule.name || '未命名新分子'],
+    ['SMILES', molecule.smiles || ''],
+    ['分子量', `${molecule.molecularWeight} Da`],
+    ['生物利用度', `${molecule.bioavailability}%`],
+    ['目标器官', molecule.targetOrgans.join('、')],
+    ['靶点', molecule.target || ''],
+    ['适应症/疾病', molecule.disease || ''],
+    ['预测类型', predictionTypeLabel[molecule.predictionType] || molecule.predictionType],
+  ];
+  downloadTextFile(`${safeFileName(molecule.name || 'new-molecule')}.csv`, rows.map((row) => row.map(csvCell).join(',')).join('\n'), 'text/csv;charset=utf-8');
+  state.message = { type: 'success', text: '分子 CSV 已生成' };
+  render();
+}
+
+function csvCell(value) {
+  return `"${String(value ?? '').replace(/"/g, '""')}"`;
+}
+
+function safeFileName(value) {
+  return String(value || 'download').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'download';
+}
+
+function downloadTextFile(filename, content, type) {
+  const blob = new Blob([`\uFEFF${content}`], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 function validateTargetDesign() {
@@ -1095,7 +1233,7 @@ function validateForm() {
   if (!state.form.drugName.trim() && !state.form.smiles.trim()) return '请输入药物信息后再尝试';
   if (!state.form.disease.trim()) return '请输入药物信息后再尝试';
   if (!isValidUrl(state.form.endpointUrl)) return '模型接口 URL 格式不正确';
-  if (!state.form.apiKey.trim()) return 'API Key 不能为空';
+  if (needsApiKey() && !state.form.apiKey.trim()) return 'API Key 不能为空';
   return '';
 }
 
@@ -1108,6 +1246,10 @@ function isValidUrl(value) {
   }
 }
 
+function needsApiKey() {
+  return state.form.endpointUrl !== DEFAULT_MODEL_URL;
+}
+
 async function testConnection() {
   if (!isValidUrl(state.form.endpointUrl)) {
     state.connectionStatus = 'error';
@@ -1115,7 +1257,7 @@ async function testConnection() {
     render();
     return;
   }
-  if (!state.form.apiKey.trim()) {
+  if (needsApiKey() && !state.form.apiKey.trim()) {
     state.connectionStatus = 'error';
     state.message = { type: 'error', text: 'API Key 不能为空' };
     render();
@@ -1171,7 +1313,7 @@ function validateMolecule() {
   if (!molecule.name.trim() && !molecule.smiles.trim()) return '请输入药物信息后再尝试';
   if (!molecule.disease.trim()) return '请输入药物信息后再尝试';
   if (!isValidUrl(state.form.endpointUrl)) return '模型接口 URL 格式不正确';
-  if (state.form.endpointUrl !== DEFAULT_MODEL_URL && !state.form.apiKey.trim()) return 'API Key 不能为空';
+  if (needsApiKey() && !state.form.apiKey.trim()) return 'API Key 不能为空';
   return '';
 }
 
