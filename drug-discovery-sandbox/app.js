@@ -198,7 +198,7 @@ const caseStudies = [
   { id: 'keytruda', title: '可瑞达', verdict: '通过', metricText: '置信度 92%', detail: '免疫疗法模拟样本展示疗效收益明显高于器官风险,适合演示高通过置信度。' },
 ];
 
-const moleculeCaseStudies = [
+const targetDesignCases = [
   {
     id: 'egfr-lung',
     title: 'EGFR 耐药肺癌',
@@ -210,6 +210,80 @@ const moleculeCaseStudies = [
       downstreamTarget: 'EGFR / KRAS',
       metabolites: '乳酸、谷氨酰胺、前列腺素',
       desiredEffect: '抑制肿瘤增殖并降低炎症信号',
+    },
+  },
+  {
+    id: 'ibd-jak',
+    title: '炎症性肠病',
+    metricText: 'JAK-STAT 炎症通路演示',
+    targetDesign: {
+      disease: '炎症性肠病',
+      symptoms: '肠道炎症、黏膜屏障受损、TNF-α 与 IL-6 升高',
+      bodyPart: '肠道 / 免疫',
+      downstreamTarget: 'JAK-STAT / TNF-α',
+      metabolites: '短链脂肪酸、花生四烯酸、胆汁酸',
+      desiredEffect: '降低炎症因子并改善黏膜屏障',
+    },
+  },
+  {
+    id: 'diabetes-ampk',
+    title: '2 型糖尿病',
+    metricText: 'AMPK 代谢调节演示',
+    targetDesign: {
+      disease: '2 型糖尿病',
+      symptoms: '胰岛素抵抗、糖化血红蛋白升高、脂代谢异常',
+      bodyPart: '肝脏 / 代谢系统',
+      downstreamTarget: 'AMPK / GLP-1',
+      metabolites: '葡萄糖、游离脂肪酸、乳酸',
+      desiredEffect: '提高胰岛素敏感性并降低糖代谢负担',
+    },
+  },
+];
+
+const manualMoleculeCases = [
+  {
+    id: 'hx-lung-662',
+    title: 'HX-非小细胞-662',
+    metricText: '非小细胞肺癌 / EGFR-KRAS',
+    molecule: {
+      name: 'HX-非小细胞-662',
+      smiles: 'CCNOC(=O)C1CCN',
+      disease: '非小细胞肺癌',
+      target: 'EGFR / KRAS',
+      predictionType: 'admet',
+      molecularWeight: 302,
+      bioavailability: 72,
+      targetOrgans: ['免疫', '肝脏'],
+    },
+  },
+  {
+    id: 'hx-ibd-214',
+    title: 'HX-肠炎-214',
+    metricText: '炎症性肠病 / JAK-STAT',
+    molecule: {
+      name: 'HX-肠炎-214',
+      smiles: 'CC1=NC(=O)N(CCO)C=C1',
+      disease: '炎症性肠病',
+      target: 'JAK-STAT',
+      predictionType: 'activity',
+      molecularWeight: 354,
+      bioavailability: 64,
+      targetOrgans: ['免疫', '肝脏'],
+    },
+  },
+  {
+    id: 'hx-metabolic-408',
+    title: 'HX-代谢-408',
+    metricText: '2 型糖尿病 / AMPK',
+    molecule: {
+      name: 'HX-代谢-408',
+      smiles: 'CN(C)C(=N)N=C(N)NCCO',
+      disease: '2 型糖尿病',
+      target: 'AMPK',
+      predictionType: 'admet',
+      molecularWeight: 286,
+      bioavailability: 68,
+      targetOrgans: ['肝脏', '肾脏'],
     },
   },
 ];
@@ -448,19 +522,31 @@ function agentVisualizer(options = {}) {
   const activeAgent = runList[activeAgentIndex];
   const completedAgentIds = new Set(runList.slice(0, Math.max(activeAgentIndex, 0)).map((agent) => agent.id));
   const runLog = options.runLog ?? state.runLog;
+  const radial = options.layout === 'radial';
+  const positions = [
+    ['50%', '12%'],
+    ['78%', '20%'],
+    ['88%', '48%'],
+    ['70%', '78%'],
+    ['30%', '78%'],
+    ['12%', '48%'],
+    ['22%', '20%'],
+  ];
   return panel(
     '智能体分析',
     `
-      <div class="agent-stage">
+      <div class="agent-stage ${radial ? 'radial-agent-stage' : ''}">
         ${isRunning ? '<div class="scan-line"></div>' : ''}
-        <div class="agent-grid">
+        ${radial ? `<div class="radial-agent-field">${centralMoleculeModel()}` : ''}
+        <div class="agent-grid ${radial ? 'radial-agent-grid' : ''}">
           ${list
             .map((agent, index) => {
               const enabled = state.enabledAgents.has(agent.id);
               const active = isRunning && activeAgent?.id === agent.id;
               const complete = completedAgentIds.has(agent.id);
+              const [x, y] = positions[index] || ['50%', '50%'];
               return `
-                <div class="agent-node ${active ? 'active' : ''} ${enabled ? '' : 'disabled'}" style="--agent:${agent.color}; --agent-soft:${softColor(agent.color)}; border-color:${active || complete ? agent.color : '#cbd5e1'}">
+                <div class="agent-node ${radial ? 'radial-agent-node' : ''} ${active ? 'active' : ''} ${enabled ? '' : 'disabled'}" style="--agent:${agent.color}; --agent-soft:${softColor(agent.color)}; --agent-x:${x}; --agent-y:${y}; border-color:${active || complete ? agent.color : '#cbd5e1'}">
                   <div class="agent-node-head">
                     <span class="agent-dot-wrap">
                       <span class="agent-dot"></span>
@@ -476,6 +562,7 @@ function agentVisualizer(options = {}) {
             })
             .join('')}
         </div>
+        ${radial ? '</div>' : ''}
         <div class="process-log">
           <strong>模拟过程</strong>
           ${
@@ -510,6 +597,37 @@ function emptyResult() {
       ${liveLines}
     </div>`,
   );
+}
+
+function centralMoleculeModel() {
+  return `
+    <div class="central-molecule-model" aria-hidden="true">
+      <svg viewBox="0 0 220 220" role="img">
+        <defs>
+          <linearGradient id="bondGlow" x1="0" x2="1">
+            <stop offset="0%" stop-color="#60a5fa" />
+            <stop offset="50%" stop-color="#22c55e" />
+            <stop offset="100%" stop-color="#f97316" />
+          </linearGradient>
+          <filter id="moleculeBlur">
+            <feGaussianBlur stdDeviation="3" />
+          </filter>
+        </defs>
+        <circle cx="110" cy="110" r="78" fill="none" stroke="#c7d2fe" stroke-width="1.6" stroke-dasharray="6 8" opacity="0.7" />
+        <circle cx="110" cy="110" r="48" fill="none" stroke="#bae6fd" stroke-width="1.2" opacity="0.8" />
+        <path d="M67 86 L110 118 L156 77 M110 118 L151 151 M110 118 L79 154" stroke="url(#bondGlow)" stroke-width="12" stroke-linecap="round" opacity="0.32" filter="url(#moleculeBlur)" />
+        <path d="M67 86 L110 118 L156 77 M110 118 L151 151 M110 118 L79 154" stroke="#94a3b8" stroke-width="7" stroke-linecap="round" />
+        <circle cx="67" cy="86" r="20" fill="#2563eb" />
+        <circle cx="110" cy="118" r="22" fill="#16a34a" />
+        <circle cx="156" cy="77" r="19" fill="#f97316" />
+        <circle cx="151" cy="151" r="15" fill="#0891b2" />
+        <circle cx="79" cy="154" r="13" fill="#9333ea" />
+        <circle cx="67" cy="86" r="28" fill="none" stroke="#dbeafe" stroke-width="8" opacity="0.8" />
+        <circle cx="110" cy="118" r="31" fill="none" stroke="#dcfce7" stroke-width="8" opacity="0.8" />
+        <circle cx="156" cy="77" r="27" fill="none" stroke="#ffedd5" stroke-width="8" opacity="0.8" />
+      </svg>
+    </div>
+  `;
 }
 
 function resultPanel(item, options = {}) {
@@ -627,24 +745,6 @@ function caseStudyPanel() {
   );
 }
 
-function moleculeCasePanel() {
-  return panel(
-    '案例展示',
-    `<div class="case-grid molecule-case-grid">
-      ${moleculeCaseStudies
-        .map(
-          (study) => `
-        <button class="case-card molecule-case-card" data-molecule-case="${study.id}">
-          <div><h3>${study.title}</h3><span class="pass-pill">设计案例</span></div>
-          <p>${study.targetDesign.symptoms}</p>
-          <b>${study.metricText}</b>
-        </button>`,
-        )
-        .join('')}
-    </div>`,
-  );
-}
-
 function advancedAgentSettingsPanel() {
   const disabled = orderedAgents().filter((agent) => !state.enabledAgents.has(agent.id));
   return panel(
@@ -679,22 +779,22 @@ function moleculeWorkspace() {
     <div class="molecule-grid">
       <aside class="stack">
         ${moleculeModePanel()}
-        ${moleculeCasePanel()}
         ${state.moleculeMode === 'target' ? targetDesignPanel() : moleculeCreatorPanel()}
         ${modelPanel()}
       </aside>
       <section class="stack">
         ${state.moleculeMode === 'target' ? candidatePanel() : ''}
         ${moleculePreviewPanel()}
+        ${moleculeDownloadPanel()}
         ${agentVisualizer({
           isRunning: state.isMoleculeRunning,
           activeAgentIndex: state.activeMoleculeAgentIndex,
           runLog: state.moleculeRunLog,
+          layout: state.moleculeMode === 'manual' ? 'radial' : 'grid',
         })}
       </section>
       <aside class="stack molecule-result-stack">
         ${state.moleculeResult ? resultPanel(state.moleculeResult, { hideExportRow: true }) : emptyMoleculeResult()}
-        ${moleculeDownloadPanel()}
       </aside>
     </div>
   `;
@@ -717,6 +817,7 @@ function targetDesignPanel() {
     '目标驱动生成',
     `
       ${field('疾病/适应症', `<input class="input" data-target-design="disease" value="${escapeHtml(target.disease)}" placeholder="例如: 非小细胞肺癌">`)}
+      ${moleculeCaseButtons('target')}
       ${field('症状/表型', `<textarea class="input" data-target-design="symptoms" rows="3" placeholder="例如: 炎症因子升高、耐药突变、肿瘤增殖">${escapeHtml(target.symptoms)}</textarea>`)}
       ${field('发病部位', `<input class="input" data-target-design="bodyPart" value="${escapeHtml(target.bodyPart)}" placeholder="例如: 肺部 / 肝脏 / 神经系统">`)}
       ${field('下游靶点', `<input class="input" data-target-design="downstreamTarget" value="${escapeHtml(target.downstreamTarget)}" placeholder="例如: EGFR / KRAS / JAK-STAT">`)}
@@ -763,6 +864,7 @@ function moleculeCreatorPanel() {
     '手动创建分子',
     `
       ${field('分子名称', `<input class="input" data-molecule="name" value="${escapeHtml(molecule.name)}" placeholder="例如: HX-2048">`)}
+      ${moleculeCaseButtons('manual')}
       ${field('SMILES 结构式', `<textarea class="input" data-molecule="smiles" rows="3" placeholder="输入或粘贴新分子的 SMILES">${escapeHtml(molecule.smiles)}</textarea>`)}
       ${field('适应症/疾病', `<input class="input" data-molecule="disease" value="${escapeHtml(molecule.disease)}" placeholder="例如: 肿瘤 / 炎症 / 糖尿病">`)}
       ${field('靶点名称', `<input class="input" data-molecule="target" value="${escapeHtml(molecule.target)}" placeholder="例如: EGFR / PD-1 / AMPK">`)}
@@ -798,6 +900,27 @@ function moleculeCreatorPanel() {
       <p class="hint">默认 mock 接口会在本地生成结果；如果填入真实 REST URL,会通过本地代理转发,避免浏览器 CORS。</p>
     `,
   );
+}
+
+function moleculeCaseButtons(mode) {
+  const cases = mode === 'target' ? targetDesignCases : manualMoleculeCases;
+  const title = mode === 'target' ? '疾病案例' : '分子案例';
+  return `
+    <div class="inline-case-block">
+      <span>${title}</span>
+      <div class="inline-case-list">
+        ${cases
+          .map(
+            (study) => `
+          <button class="inline-case" data-molecule-case="${study.id}" data-case-mode="${mode}">
+            <strong>${study.title}</strong>
+            <small>${study.metricText}</small>
+          </button>`,
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
 }
 
 function moleculeSlider(key, label, min, max, value, unit) {
@@ -952,7 +1075,7 @@ function bindEvents() {
 
   document.querySelectorAll('[data-molecule-case]').forEach((button) => {
     button.addEventListener('click', () => {
-      loadMoleculeDesignCase(button.dataset.moleculeCase);
+      loadMoleculeDesignCase(button.dataset.moleculeCase, button.dataset.caseMode || 'target');
     });
   });
 
@@ -1071,8 +1194,16 @@ function loadPredictionCase(id) {
   runPrediction();
 }
 
-function loadMoleculeDesignCase(id) {
-  const study = moleculeCaseStudies.find((item) => item.id === id);
+function loadMoleculeDesignCase(id, mode = 'target') {
+  if (mode === 'manual') {
+    loadManualMoleculeCase(id);
+  } else {
+    loadTargetDesignCase(id);
+  }
+}
+
+function loadTargetDesignCase(id) {
+  const study = targetDesignCases.find((item) => item.id === id);
   if (!study) return;
   state.activeTab = 'molecule';
   state.moleculeMode = 'target';
@@ -1082,6 +1213,19 @@ function loadMoleculeDesignCase(id) {
   state.selectedHeatmap = null;
   generateCandidates();
   loadCandidate(0);
+  state.moleculeMode = 'target';
+  predictMolecule();
+}
+
+function loadManualMoleculeCase(id) {
+  const study = manualMoleculeCases.find((item) => item.id === id);
+  if (!study) return;
+  state.activeTab = 'molecule';
+  state.moleculeMode = 'manual';
+  state.molecule = { ...study.molecule };
+  state.moleculeResult = null;
+  state.selectedHeatmap = null;
+  state.candidateMolecules = [];
   predictMolecule();
 }
 

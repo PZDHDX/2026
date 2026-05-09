@@ -1422,6 +1422,55 @@ textarea.input {
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 }
 
+.inline-case-block {
+  display: grid;
+  gap: 8px;
+  margin: -2px 0 12px;
+}
+
+.inline-case-block > span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.inline-case-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.inline-case {
+  border: 1px solid #dbe5f0;
+  border-radius: 8px;
+  background: #fbfdff;
+  padding: 9px 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inline-case:hover {
+  border-color: #94a3b8;
+  background: #ffffff;
+}
+
+.inline-case strong,
+.inline-case small {
+  display: block;
+}
+
+.inline-case strong {
+  color: #0f172a;
+  font-size: 12px;
+}
+
+.inline-case small {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
 @keyframes orbit-spin {
   to {
     transform: rotate(360deg);
@@ -1618,14 +1667,14 @@ textarea.input {
 }
 
 .molecule-result-stack {
-  gap: 0;
+  gap: 18px;
 }
 
 .molecule-result-stack > .panel:first-child {
   display: flex;
   flex-direction: column;
-  border-bottom: 0;
-  border-radius: 8px 8px 0 0;
+  border-bottom: 1px solid #dbe5f0;
+  border-radius: 8px;
 }
 
 .molecule-result-stack > .panel:first-child > .empty-result {
@@ -1634,8 +1683,8 @@ textarea.input {
 
 .molecule-download-panel {
   margin-top: 0;
-  border-top-color: #e8eef5;
-  border-radius: 0 0 8px 8px;
+  border-top-color: #dbe5f0;
+  border-radius: 8px;
   background: #ffffff;
 }
 
@@ -1660,6 +1709,208 @@ textarea.input {
   border-top-color: #dbe5f0;
 }
 
+@media (min-width: 981px) {
+  .molecule-grid {
+    grid-template-columns: 330px minmax(0, 1fr) 350px;
+    gap: 14px;
+    align-items: stretch !important;
+  }
+
+  .molecule-grid > .stack {
+    gap: 14px;
+  }
+
+  .molecule-grid > .stack:nth-child(2) > .panel:last-child,
+  .molecule-result-stack > .panel:first-child {
+    flex: 1 1 auto;
+  }
+
+  .molecule-grid > .stack:nth-child(2) > .panel:last-child {
+    display: flex;
+    min-height: 380px;
+    flex-direction: column;
+  }
+
+  .molecule-grid .panel {
+    padding: 14px;
+  }
+
+  .molecule-grid .panel-title {
+    margin-bottom: 9px;
+  }
+
+  .molecule-grid .field {
+    margin-bottom: 10px;
+  }
+
+  .molecule-grid .input {
+    min-height: 34px;
+  }
+
+  .molecule-grid textarea.input {
+    min-height: 58px;
+  }
+
+  .molecule-grid .hint {
+    padding: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .molecule-grid .agent-stage {
+    flex: 1 1 auto;
+    padding: 14px;
+  }
+
+  .molecule-grid .agent-grid {
+    grid-template-columns: repeat(4, minmax(96px, 1fr));
+    gap: 12px;
+  }
+
+  .molecule-grid .agent-node {
+    min-height: 100px;
+    padding: 12px;
+  }
+
+  .molecule-grid .agent-node strong {
+    font-size: 13px;
+  }
+
+  .molecule-grid .agent-node small {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .molecule-grid .process-log {
+    margin-top: auto;
+    padding: 12px;
+  }
+
+  .molecule-grid .empty-result {
+    min-height: 320px;
+    padding: 18px;
+  }
+
+  .molecule-grid .molecule-design {
+    gap: 12px;
+  }
+
+  .molecule-grid .preview-grid {
+    min-height: 0;
+  }
+
+  .molecule-grid .inline-case-list {
+    grid-template-columns: 1fr;
+  }
+
+  .molecule-download-panel {
+    order: initial;
+  }
+}
+
+.radial-agent-stage {
+  overflow: hidden;
+}
+
+.radial-agent-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 440px;
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1px solid #dbe5f0;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at center, rgba(37, 99, 235, 0.12), transparent 32%),
+    radial-gradient(circle at 20% 24%, rgba(147, 51, 234, 0.08), transparent 24%),
+    radial-gradient(circle at 80% 75%, rgba(22, 163, 74, 0.08), transparent 24%),
+    #f8fbff;
+}
+
+.radial-agent-field::before,
+.radial-agent-field::after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border: 1px dashed rgba(100, 116, 139, 0.32);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.radial-agent-field::after {
+  inset: 23%;
+  border-style: solid;
+  opacity: 0.45;
+}
+
+.central-molecule-model {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  width: 210px;
+  height: 210px;
+  place-items: center;
+  border: 1px solid rgba(203, 213, 225, 0.88);
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 50% 42%, #ffffff 0%, #eef6ff 48%, #dbeafe 100%);
+  box-shadow:
+    0 26px 70px rgba(37, 99, 235, 0.18),
+    inset 0 0 34px rgba(255, 255, 255, 0.9);
+  transform: translate(-50%, -50%);
+}
+
+.central-molecule-model svg {
+  width: 88%;
+  height: 88%;
+}
+
+.radial-agent-grid {
+  position: absolute;
+  inset: 18px;
+  z-index: 2;
+  display: block;
+}
+
+.molecule-grid .radial-agent-node {
+  position: absolute;
+  top: var(--agent-y);
+  left: var(--agent-x);
+  display: flex;
+  width: 118px;
+  height: 118px;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 13px;
+  background:
+    linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.1);
+  text-align: left;
+  transform: translate(-50%, -50%);
+}
+
+.molecule-grid .radial-agent-node .agent-node-head {
+  margin-bottom: 7px;
+}
+
+.molecule-grid .radial-agent-node strong {
+  font-size: 12px;
+}
+
+.molecule-grid .radial-agent-node small {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.agent-analysis-orbit .process-log {
+  margin-top: auto;
+}
+
 @media (max-width: 980px) {
   .shell {
     width: min(100% - 24px, 760px);
@@ -1680,6 +1931,44 @@ textarea.input {
 
   .molecule-result-stack {
     gap: 18px;
+  }
+
+  .inline-case-list {
+    grid-template-columns: 1fr;
+  }
+
+  .radial-agent-field {
+    display: grid;
+    min-height: 0;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .central-molecule-model {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 180px;
+    height: 180px;
+    margin: 0 auto;
+    transform: none;
+  }
+
+  .radial-agent-grid {
+    position: static;
+    display: grid;
+    gap: 10px;
+  }
+
+  .molecule-grid .radial-agent-node {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: auto;
+    height: auto;
+    min-height: 90px;
+    border-radius: 8px;
+    transform: none;
   }
 
   .molecule-result-stack > .panel:first-child,
